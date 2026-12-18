@@ -46,7 +46,7 @@ def test_get_disorder_and_projection():
     detail = client.get("/disorders/mdd").json()
     assert detail["id"] == "mdd"
     assert "similar" in detail
-    points = client.get("/projection").json()
+    points = client.get("/projection").json()["points"]
     assert {p["id"] for p in points} == {"mdd", "gad", "scz"}
 
 

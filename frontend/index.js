@@ -1,78 +1,294 @@
 const API_BASE = window.DSM_API || "http://127.0.0.1:8000";
 
+const SPACES = [
+  { id: "symptoms", label: "Symptoms" },
+  { id: "criteria", label: "Diagnostic criteria" },
+];
+
+const GROUPINGS = [
+  { id: "cluster", label: "Clusters" },
+  { id: "drug_class", label: "Drug class" },
+  { id: "medication", label: "Specific drug" },
+];
+
+const CLUSTER_COLORS = [
+  "#3b6ea5",
+  "#b15c38",
+  "#2f7d4a",
+  "#7a4e9a",
+  "#a1842a",
+  "#3d7a78",
+  "#8c3d55",
+  "#4e5b73",
+];
+
+function colorFor(clusterId) {
+  const index = Number(clusterId);
+  if (Number.isNaN(index)) return "#666";
+  return CLUSTER_COLORS[index % CLUSTER_COLORS.length];
+}
+
+function Scatter({ points }) {
+  if (!points || !points.length) return null;
+  const width = 640;
+  const height = 380;
+  const pad = 28;
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const spanX = maxX - minX || 1;
+  const spanY = maxY - minY || 1;
+  const scaleX = (value) => pad + ((value - minX) / spanX) * (width - pad * 2);
+  const scaleY = (value) => height - pad - ((value - minY) / spanY) * (height - pad * 2);
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="UMAP scatter of disorders" style={{ width: "100%", maxWidth: width, background: "#fafafa", border: "1px solid #ddd" }}>
+      {points.map((point) => (
+        <circle key={point.id} cx={scaleX(point.x)} cy={scaleY(point.y)} r="7" fill={colorFor(point.cluster_id)}>
+          <title>{`${point.name} · cluster ${point.cluster_id}`}</title>
+        </circle>
+      ))}
+    </svg>
+  );
+}
+
+function Pill({ active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      style={{
+        padding: "6px 10px",
+        marginRight: "8px",
+        marginBottom: "8px",
+        border: "1px solid #888",
+        background: active ? "#1f3b57" : "#fff",
+        color: active ? "#fff" : "#222",
+        cursor: "pointer",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function MedicineLine({ items, emptyLabel }) {
+  if (!items || !items.length) {
+    return <span style={{ color: "#666" }}>{emptyLabel}</span>;
+  }
+  return (
+    <span>
+      {items.map((item, index) => (
+        <span key={item.name}>
+          {index > 0 ? ", " : ""}
+          {item.name}
+          {item.count ? ` (${item.count})` : ""}
+          {item.class && !item.count ? ` · ${item.class}` : ""}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function App() {
+  const [space, setSpace] = React.useState("symptoms");
+  const [by, setBy] = React.useState("cluster");
+  const [view, setView] = React.useState(null);
+  const [points, setPoints] = React.useState([]);
+  const [error, setError] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
   const [query, setQuery] = React.useState("");
   const [hits, setHits] = React.useState(null);
-  const [error, setError] = React.useState(null);
-  const [loading, setLoading] = React.useState(false);
+  const [searchError, setSearchError] = React.useState(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    Promise.all([
+      fetch(`${API_BASE}/clusters?space=${space}&by=${by}`),
+      fetch(`${API_BASE}/projection?space=${space}`),
+    ])
+      .then(async ([viewResponse, projectionResponse]) => {
+        if (!viewResponse.ok || !projectionResponse.ok) {
+          throw new Error("API error");
+        }
+        const viewJson = await viewResponse.json();
+        const projectionJson = await projectionResponse.json();
+        if (!cancelled) {
+          setView(viewJson);
+          setPoints(projectionJson.points || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setView(null);
+          setError(`Could not reach the API at ${API_BASE}. Start it with: uvicorn Backend.main:app --port 8000`);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [space, by]);
 
   const handleSearch = async () => {
     const text = query.trim();
     if (!text) {
-      setError("Enter a description or symptom phrase");
+      setSearchError("Enter a symptom or criteria phrase");
       setHits(null);
       return;
     }
-    setLoading(true);
-    setError(null);
+    setSearchError(null);
     try {
       const response = await fetch(`${API_BASE}/search`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: text, k: 5 }),
+        body: JSON.stringify({ query: text, k: 5, space }),
       });
-      if (!response.ok) {
-        throw new Error(`API ${response.status}`);
-      }
+      if (!response.ok) throw new Error("search failed");
       const data = await response.json();
       setHits(data.hits || []);
     } catch (err) {
       setHits(null);
-      setError(
-        `Could not reach the API at ${API_BASE}. Start it with: uvicorn Backend.main:app --reload --port 8000`
-      );
-    } finally {
-      setLoading(false);
+      setSearchError("Search failed. Is the API running?");
     }
   };
 
+  const spaceLabel = space === "symptoms" ? "symptom text" : "diagnostic criteria";
+
   return (
-    <div style={{ padding: "20px", fontFamily: "Arial, sans-serif", maxWidth: "720px" }}>
-      <h1>Disorder search</h1>
-      <p style={{ color: "#444" }}>
-        Semantic search over diagnostic descriptions using PubMedBERT embeddings.
+    <div style={{ padding: "20px", fontFamily: "Arial, sans-serif", maxWidth: "980px" }}>
+      <h1>Disorder clusters</h1>
+      <p style={{ color: "#333", maxWidth: "720px" }}>
+        Disorders are placed by PubMedBERT embeddings of {spaceLabel}. Each cluster lists the
+        medicines attached to those disorders. Switch the examination to drug class or a specific drug
+        to see which disorders share a treatment.
       </p>
-      <input
-        type="text"
-        placeholder="e.g. intrusive memories after trauma"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") handleSearch();
-        }}
-        style={{ padding: "8px", width: "320px" }}
-      />
-      <button onClick={handleSearch} style={{ marginLeft: "10px", padding: "8px" }} disabled={loading}>
-        {loading ? "Searching…" : "Search"}
-      </button>
-      {error && <p style={{ marginTop: "20px", color: "#a00" }}>{error}</p>}
-      {hits && !hits.length && !error && (
-        <p style={{ marginTop: "20px" }}>No matches.</p>
+      {view && view.disclaimer && (
+        <p style={{ background: "#f6f1e7", border: "1px solid #e0d3b8", padding: "10px 12px" }}>
+          {view.disclaimer}
+        </p>
       )}
-      {hits && hits.length > 0 && (
-        <ul style={{ marginTop: "20px" }}>
-          {hits.map((hit) => (
-            <li key={hit.id} style={{ marginBottom: "16px" }}>
-              <strong>{hit.name}</strong>
-              {" "}
-              <span style={{ color: "#666" }}>
-                ({hit.category}; cluster {hit.cluster_id}; score {hit.score.toFixed(3)})
+
+      <div style={{ marginTop: "16px" }}>
+        <div style={{ fontSize: "13px", color: "#555", marginBottom: "4px" }}>Cluster by</div>
+        {SPACES.map((item) => (
+          <Pill key={item.id} active={space === item.id} onClick={() => setSpace(item.id)}>
+            {item.label}
+          </Pill>
+        ))}
+      </div>
+      <div>
+        <div style={{ fontSize: "13px", color: "#555", marginBottom: "4px" }}>Examine by</div>
+        {GROUPINGS.map((item) => (
+          <Pill key={item.id} active={by === item.id} onClick={() => setBy(item.id)}>
+            {item.label}
+          </Pill>
+        ))}
+      </div>
+
+      {error && <p style={{ color: "#a00" }}>{error}</p>}
+      {loading && <p>Loading clusters…</p>}
+
+      {view && by === "cluster" && (
+        <div style={{ marginTop: "12px" }}>
+          <Scatter points={points} />
+          <div style={{ marginTop: "8px" }}>
+            {(view.groups || []).map((group) => (
+              <span key={group.id} style={{ display: "inline-block", marginRight: "14px", marginBottom: "6px", fontSize: "13px" }}>
+                <span style={{ display: "inline-block", width: "10px", height: "10px", background: colorFor(group.id), marginRight: "6px" }} />
+                {group.label}
               </span>
-              <div>{hit.criteria}</div>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
+          <p style={{ color: "#555", fontSize: "13px" }}>
+            UMAP of {spaceLabel}. Color is the cluster. Disorder names are in the lists below; hover a dot for its name.
+            {view.silhouette != null ? ` Silhouette ${view.silhouette.toFixed(3)}.` : ""}
+          </p>
+        </div>
       )}
+
+      {view && view.groups.map((group) => (
+        <section key={group.id} style={{ marginTop: "22px", paddingTop: "8px", borderTop: "1px solid #ddd" }}>
+          <h2 style={{ marginBottom: "6px" }}>
+            {by === "cluster" && (
+              <span style={{ display: "inline-block", width: "12px", height: "12px", background: colorFor(group.id), marginRight: "8px" }} />
+            )}
+            {group.label}
+            <span style={{ color: "#666", fontWeight: "normal", fontSize: "16px" }}> · {group.size}</span>
+          </h2>
+          {by === "cluster" && (
+            <p style={{ marginTop: "0" }}>
+              <strong>Classes in this cluster: </strong>
+              <MedicineLine items={group.drug_classes} emptyLabel="none listed" />
+              <br />
+              <strong>Medicines in this cluster: </strong>
+              <MedicineLine items={group.medications} emptyLabel="none listed" />
+            </p>
+          )}
+          <ul>
+            {group.members.map((member) => (
+              <li key={member.id} style={{ marginBottom: "12px" }}>
+                <strong>{member.name}</strong>
+                <span style={{ color: "#666" }}>
+                  {" "}· {member.category}
+                  {by !== "cluster" ? ` · symptom cluster ${member.symptom_cluster_id}, criteria cluster ${member.criteria_cluster_id}` : ""}
+                </span>
+                <div style={{ color: "#333" }}>
+                  {space === "symptoms" ? member.symptoms : member.criteria}
+                </div>
+                <div>
+                  <strong>Classes: </strong>
+                  {member.drug_classes.length ? member.drug_classes.join(", ") : "none listed"}
+                </div>
+                <div>
+                  <strong>Medicines: </strong>
+                  <MedicineLine items={member.medications} emptyLabel="none listed" />
+                </div>
+                {member.note && <div style={{ color: "#555" }}>{member.note}</div>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      <section style={{ marginTop: "28px", paddingTop: "12px", borderTop: "1px solid #ddd" }}>
+        <h2>Search this {space === "symptoms" ? "symptom" : "criteria"} space</h2>
+        <input
+          type="text"
+          placeholder="e.g. hearing voices, or low mood for weeks"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") handleSearch();
+          }}
+          style={{ padding: "8px", width: "320px" }}
+        />
+        <button type="button" onClick={handleSearch} style={{ marginLeft: "10px", padding: "8px" }}>
+          Search
+        </button>
+        {searchError && <p style={{ color: "#a00" }}>{searchError}</p>}
+        {hits && (
+          <ul>
+            {hits.map((hit) => (
+              <li key={hit.id} style={{ marginBottom: "10px" }}>
+                <strong>{hit.name}</strong>
+                <span style={{ color: "#666" }}>
+                  {" "}· score {hit.score.toFixed(3)} · cluster {hit.cluster_id}
+                </span>
+                <div>{(hit.medications || []).map((item) => item.name).join(", ") || "No medicine listed"}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

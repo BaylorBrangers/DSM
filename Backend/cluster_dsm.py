@@ -11,6 +11,7 @@ if str(_ROOT) not in sys.path:
 import matplotlib.pyplot as plt
 
 from Backend.config import DEFAULT_CSV, DEFAULT_MODEL
+from Backend.lenses import coords_for, cluster_ids_for
 from Backend.pipeline import build_artifacts
 
 
@@ -42,6 +43,12 @@ def main():
     parser.add_argument("--n-clusters", type=int, default=None, help="Agglomerative cluster count")
     parser.add_argument("--output", help="Path to save plot (optional)")
     parser.add_argument("--force", action="store_true", help="Recompute embeddings even if cached")
+    parser.add_argument(
+        "--space",
+        choices=("criteria", "symptoms"),
+        default="criteria",
+        help="Which text to project: diagnostic criteria or symptoms",
+    )
     args = parser.parse_args()
 
     artifacts = build_artifacts(
@@ -52,15 +59,17 @@ def main():
         n_clusters=args.n_clusters,
         force=args.force,
     )
+    cluster_ids = cluster_ids_for(artifacts, args.space)
+    score = artifacts.symptom_silhouette if args.space == "symptoms" else artifacts.silhouette
     print(
         f"Embedded {len(artifacts.catalog)} disorders with {artifacts.model_name}; "
-        f"{len(set(artifacts.cluster_ids.tolist()))} clusters"
-        + (f"; silhouette={artifacts.silhouette:.3f}" if artifacts.silhouette is not None else "")
+        f"{len(set(cluster_ids.tolist()))} {args.space} clusters"
+        + (f"; silhouette={score:.3f}" if score is not None else "")
     )
     plot_embeddings(
-        artifacts.coords,
+        coords_for(artifacts, args.space),
         artifacts.catalog.names,
-        artifacts.cluster_ids,
+        cluster_ids,
         args.output,
     )
 

@@ -1,9 +1,15 @@
-# Disorder search UI
+# Disorder cluster explorer
 
-Open `index.html` in a browser after the API is running:
+Serve this folder and the API on the same machine:
 
 ```bash
-uvicorn Backend.main:app --reload --host 127.0.0.1 --port 8000
+uvicorn Backend.main:app --host 127.0.0.1 --port 8000
+python3 -m http.server 8765 --directory frontend
 ```
 
-The page POSTs to `http://127.0.0.1:8000/search`. Override the base URL with `window.DSM_API` if needed.
+Open `http://127.0.0.1:8765`. The page loads clusters from the API.
+
+- **Cluster by** symptoms or diagnostic criteria (two PubMedBERT spaces).
+- **Examine by** the embedding clusters, a drug class, or one specific medicine.
+
+Medicine names are an illustrative fixture, not prescribing information. The page shows that disclaimer from the API.

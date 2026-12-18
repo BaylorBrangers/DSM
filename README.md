@@ -1,6 +1,6 @@
 # DSM Clustering
 
-Embed short diagnostic descriptions with a medical Sentence Transformer, cluster them, and search by cosine similarity.
+Embed short diagnostic descriptions with a medical Sentence Transformer, cluster them by symptoms or by diagnostic criteria, and examine each cluster by drug class or by specific medicine.
 
 The default encoder is [`NeuML/pubmedbert-base-embeddings`](https://huggingface.co/NeuML/pubmedbert-base-embeddings) (PubMedBERT fine-tuned for medical sentence embeddings). The checked-in CSV is a **paraphrased research fixture**, not copyrighted DSM-5 criteria.
 
@@ -22,7 +22,9 @@ This writes cached vectors to `Backend/artifacts/` and a scatter plot colored by
 python -m Backend.cluster_dsm path/to/criteria.csv --model NeuML/pubmedbert-base-embeddings --output plot.png
 ```
 
-CSV columns: `disorder_id`, `disorder_name`, `category`, `criteria_text`. `--text-column` and `--label-column` still work if your file uses other names.
+CSV columns: `disorder_id`, `disorder_name`, `category`, `symptoms`, `criteria_text`. `--text-column` and `--label-column` still work if your file uses other names. `--space symptoms` plots the symptom embedding instead of the criteria embedding.
+
+`Backend/data/treatments.json` attaches illustrative drug classes and generic names to each disorder. The cluster API rolls those up. It is not a prescribing guide.
 
 ## API
 
@@ -36,10 +38,18 @@ uvicorn Backend.main:app --reload --host 127.0.0.1 --port 8000
 | GET | `/disorders` | Full catalog with UMAP coords and cluster ids |
 | GET | `/disorders/{id}` | One disorder plus nearest neighbors |
 | POST | `/search` | `{"query": "panic attacks and fear of more attacks", "k": 5}` |
-| GET | `/clusters` | Cluster membership |
-| GET | `/projection` | 2D points for a scatter plot |
+| GET | `/clusters?space=symptoms\|criteria&by=cluster\|drug_class\|medication` | Clusters, or the same disorders grouped by class or medicine |
+| GET | `/projection?space=symptoms\|criteria` | 2D points for the scatter plot |
 
-Open `frontend/index.html` after the API is running to search from the browser.
+`space` chooses the PubMedBERT text: symptom phrases or diagnostic criteria. `by=cluster` is that embedding. `by=drug_class` and `by=medication` do not re-embed; they group the catalog by the treatment fixture and still report each disorder's symptom and criteria cluster.
+
+Open the explorer with the API running:
+
+```bash
+python3 -m http.server 8765 --directory frontend
+```
+
+Then visit `http://127.0.0.1:8765`.
 
 ## Tests
 

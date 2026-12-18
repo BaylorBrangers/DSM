@@ -1,0 +1,197 @@
+{
+  "disclaimer": "Illustrative generic names and classes commonly discussed for these conditions. This is not a formulary, not dosing, and not a recommendation to start, stop, or change any medicine. Several conditions here are treated primarily without medication. A prescriber matches any medicine to the person, not to a cluster.",
+  "disorders": {
+    "mdd": {
+      "note": "Antidepressants are commonly used, alongside psychotherapy.",
+      "medications": [
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "escitalopram", "class": "SSRI"},
+        {"name": "fluoxetine", "class": "SSRI"},
+        {"name": "venlafaxine", "class": "SNRI"},
+        {"name": "duloxetine", "class": "SNRI"},
+        {"name": "bupropion", "class": "NDRI"},
+        {"name": "mirtazapine", "class": "atypical antidepressant"}
+      ]
+    },
+    "pdd": {
+      "note": "Antidepressants similar to those used in major depression are commonly discussed, often for a longer course.",
+      "medications": [
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "escitalopram", "class": "SSRI"},
+        {"name": "fluoxetine", "class": "SSRI"},
+        {"name": "bupropion", "class": "NDRI"}
+      ]
+    },
+    "bp1": {
+      "note": "Mood stabilizers and antipsychotics are the usual medication groups. An antidepressant alone is not the treatment of mania.",
+      "medications": [
+        {"name": "lithium", "class": "mood stabilizer"},
+        {"name": "valproate", "class": "mood stabilizer"},
+        {"name": "quetiapine", "class": "atypical antipsychotic"},
+        {"name": "lurasidone", "class": "atypical antipsychotic"},
+        {"name": "olanzapine", "class": "atypical antipsychotic"},
+        {"name": "lamotrigine", "class": "mood stabilizer"}
+      ]
+    },
+    "bp2": {
+      "note": "Quetiapine and lamotrigine have the clearest medication evidence; lithium is also commonly used.",
+      "medications": [
+        {"name": "quetiapine", "class": "atypical antipsychotic"},
+        {"name": "lamotrigine", "class": "mood stabilizer"},
+        {"name": "lithium", "class": "mood stabilizer"},
+        {"name": "lurasidone", "class": "atypical antipsychotic"}
+      ]
+    },
+    "gad": {
+      "note": "SSRIs and SNRIs are the usual medication options. Cognitive behavioral therapy is also a first-line treatment.",
+      "medications": [
+        {"name": "escitalopram", "class": "SSRI"},
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "paroxetine", "class": "SSRI"},
+        {"name": "duloxetine", "class": "SNRI"},
+        {"name": "venlafaxine", "class": "SNRI"},
+        {"name": "buspirone", "class": "azapirone"}
+      ]
+    },
+    "panic": {
+      "note": "SSRIs and SNRIs are the usual maintenance medications. This list omits benzodiazepines, which are sometimes used briefly and are not a long-term treatment.",
+      "medications": [
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "paroxetine", "class": "SSRI"},
+        {"name": "fluoxetine", "class": "SSRI"},
+        {"name": "venlafaxine", "class": "SNRI"}
+      ]
+    },
+    "sad": {
+      "note": "SSRIs and venlafaxine are commonly used. Cognitive behavioral therapy, including exposure, is also first-line.",
+      "medications": [
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "paroxetine", "class": "SSRI"},
+        {"name": "escitalopram", "class": "SSRI"},
+        {"name": "venlafaxine", "class": "SNRI"}
+      ]
+    },
+    "phobia": {
+      "note": "Exposure is the established treatment. No medication is established as first-line for the phobia itself.",
+      "medications": []
+    },
+    "agora": {
+      "note": "When panic is part of the picture, SSRI or SNRI treatment is often the medication approach, together with exposure.",
+      "medications": [
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "paroxetine", "class": "SSRI"},
+        {"name": "escitalopram", "class": "SSRI"},
+        {"name": "venlafaxine", "class": "SNRI"}
+      ]
+    },
+    "ocd": {
+      "note": "SSRIs, sometimes clomipramine, are the medication options. Exposure and response prevention is a central treatment.",
+      "medications": [
+        {"name": "fluoxetine", "class": "SSRI"},
+        {"name": "fluvoxamine", "class": "SSRI"},
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "paroxetine", "class": "SSRI"},
+        {"name": "clomipramine", "class": "TCA"}
+      ]
+    },
+    "ptsd": {
+      "note": "Trauma-focused psychotherapy is first-line. Sertraline and paroxetine are the SSRIs with the clearest specific use in PTSD; venlafaxine is also used.",
+      "medications": [
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "paroxetine", "class": "SSRI"},
+        {"name": "fluoxetine", "class": "SSRI"},
+        {"name": "venlafaxine", "class": "SNRI"}
+      ]
+    },
+    "scz": {
+      "note": "Antipsychotics are the medication class. Which one is used is individualized.",
+      "medications": [
+        {"name": "risperidone", "class": "atypical antipsychotic"},
+        {"name": "olanzapine", "class": "atypical antipsychotic"},
+        {"name": "aripiprazole", "class": "atypical antipsychotic"},
+        {"name": "quetiapine", "class": "atypical antipsychotic"},
+        {"name": "haloperidol", "class": "typical antipsychotic"}
+      ]
+    },
+    "delusional": {
+      "note": "Antipsychotics are commonly tried. Evidence is thinner than for schizophrenia.",
+      "medications": [
+        {"name": "risperidone", "class": "atypical antipsychotic"},
+        {"name": "aripiprazole", "class": "atypical antipsychotic"},
+        {"name": "olanzapine", "class": "atypical antipsychotic"}
+      ]
+    },
+    "adhd": {
+      "note": "Stimulants are the usual first medication class. Atomoxetine and guanfacine are nonstimulant alternatives.",
+      "medications": [
+        {"name": "methylphenidate", "class": "stimulant"},
+        {"name": "lisdexamfetamine", "class": "stimulant"},
+        {"name": "mixed amphetamine salts", "class": "stimulant"},
+        {"name": "atomoxetine", "class": "norepinephrine reuptake inhibitor"},
+        {"name": "guanfacine", "class": "alpha-2 agonist"}
+      ]
+    },
+    "asd": {
+      "note": "No medicine treats the core social-communication pattern. Risperidone and aripiprazole are used for irritability, not for autism itself.",
+      "medications": [
+        {"name": "risperidone", "class": "atypical antipsychotic"},
+        {"name": "aripiprazole", "class": "atypical antipsychotic"}
+      ]
+    },
+    "bpd": {
+      "note": "Psychotherapy is the treatment with evidence. No medicine is established for the personality pattern itself, so none are listed as a disorder treatment.",
+      "medications": []
+    },
+    "avpd": {
+      "note": "No medicine is established for the personality pattern. Psychotherapy is the main approach. An SSRI is sometimes used when social anxiety is also prominent, and is not listed here as a treatment of the personality pattern.",
+      "medications": []
+    },
+    "aud": {
+      "note": "These medicines are used with psychosocial treatment to cut down drinking or support abstinence.",
+      "medications": [
+        {"name": "naltrexone", "class": "opioid antagonist"},
+        {"name": "acamprosate", "class": "glutamate modulator"},
+        {"name": "disulfiram", "class": "aldehyde dehydrogenase inhibitor"}
+      ]
+    },
+    "oud": {
+      "note": "Buprenorphine and methadone are standard medication treatments. Naltrexone is an alternative after detoxification. This is specialized care, not a dose guide.",
+      "medications": [
+        {"name": "buprenorphine", "class": "opioid partial agonist"},
+        {"name": "methadone", "class": "opioid agonist"},
+        {"name": "naltrexone", "class": "opioid antagonist"}
+      ]
+    },
+    "an": {
+      "note": "Nutritional rehabilitation and psychotherapy are the treatment. No medicine is established for the core syndrome, so none are listed.",
+      "medications": []
+    },
+    "bn": {
+      "note": "Fluoxetine is the medicine with the clearest evidence. Cognitive behavioral therapy is first-line.",
+      "medications": [
+        {"name": "fluoxetine", "class": "SSRI"}
+      ]
+    },
+    "insomnia": {
+      "note": "Cognitive behavioral therapy for insomnia is first-line. The names below are commonly used hypnotic classes, not a preference order.",
+      "medications": [
+        {"name": "doxepin", "class": "H1 antagonist"},
+        {"name": "suvorexant", "class": "orexin receptor antagonist"},
+        {"name": "lemborexant", "class": "orexin receptor antagonist"},
+        {"name": "zolpidem", "class": "nonbenzodiazepine hypnotic"}
+      ]
+    },
+    "ssd": {
+      "note": "Psychotherapy aimed at symptoms and functioning is the main approach. Antidepressants are sometimes used when depression or anxiety is also present, and are not listed as a treatment of the somatic syndrome itself.",
+      "medications": []
+    },
+    "illness-anxiety": {
+      "note": "Cognitive behavioral therapy is the main treatment. SSRIs are sometimes used when health anxiety is prominent; evidence is more limited than for depressive and anxiety disorders.",
+      "medications": [
+        {"name": "sertraline", "class": "SSRI"},
+        {"name": "escitalopram", "class": "SSRI"},
+        {"name": "fluoxetine", "class": "SSRI"}
+      ]
+    }
+  }
+}

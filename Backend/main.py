@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from Backend.embed import embed_texts
+from Backend.lenses import GROUPINGS, SPACES, build_view, coords_for, member_record
 from Backend.pipeline import Artifacts, build_artifacts
 
 _state: Artifacts | None = None
@@ -22,6 +23,7 @@ _state: Artifacts | None = None
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1)
     k: int = Field(default=5, ge=1, le=20)
+    space: str = "criteria"
 
 
 def get_state() -> Artifacts:
@@ -30,17 +32,17 @@ def get_state() -> Artifacts:
     return _state
 
 
-def _disorder_payload(artifacts: Artifacts, index: int) -> dict[str, Any]:
-    catalog = artifacts.catalog
-    x, y = artifacts.coords[index]
-    return {
-        "id": catalog.ids[index],
-        "name": catalog.names[index],
-        "category": catalog.categories[index],
-        "criteria": catalog.texts[index],
-        "cluster_id": int(artifacts.cluster_ids[index]),
-        "umap": {"x": float(x), "y": float(y)},
-    }
+def _parse_space(space: str) -> str:
+    if space not in SPACES:
+        raise HTTPException(status_code=400, detail=f"space must be one of {SPACES}")
+    return space
+
+
+def _disorder_payload(artifacts: Artifacts, index: int, space: str = "criteria") -> dict[str, Any]:
+    member = member_record(artifacts, index, space)
+    x, y = coords_for(artifacts, space)[index]
+    member["umap"] = {"x": float(x), "y": float(y)}
+    return member
 
 
 @asynccontextmanager
@@ -76,7 +78,12 @@ def create_app(state: Artifacts | None = None) -> FastAPI:
             "model": artifacts.model_name,
             "n_disorders": len(artifacts.catalog),
             "n_clusters": int(len(set(artifacts.cluster_ids.tolist()))),
+            "n_symptom_clusters": int(
+                len(set((artifacts.symptom_cluster_ids if artifacts.symptom_cluster_ids is not None else artifacts.cluster_ids).tolist()))
+            ),
             "silhouette": artifacts.silhouette,
+            "symptom_silhouette": artifacts.symptom_silhouette,
+            "symptom_space": artifacts.symptom_space,
         }
 
     @app.get("/disorders")
@@ -97,48 +104,58 @@ def create_app(state: Artifacts | None = None) -> FastAPI:
         return payload
 
     @app.get("/clusters")
-    def list_clusters():
+    def list_clusters(
+        space: str = Query("criteria"),
+        by: str = Query("cluster"),
+    ):
         artifacts = get_state()
-        groups: dict[int, list[dict[str, str]]] = {}
-        for i, label in enumerate(artifacts.cluster_ids.tolist()):
-            groups.setdefault(int(label), []).append(
-                {"id": artifacts.catalog.ids[i], "name": artifacts.catalog.names[i]}
-            )
-        return [
-            {"cluster_id": cluster_id, "size": len(members), "members": members}
-            for cluster_id, members in sorted(groups.items())
-        ]
+        space = _parse_space(space)
+        if by not in GROUPINGS:
+            raise HTTPException(status_code=400, detail=f"by must be one of {GROUPINGS}")
+        return build_view(artifacts, space=space, by=by)
 
     @app.get("/projection")
-    def projection():
+    def projection(space: str = Query("criteria")):
         artifacts = get_state()
+        space = _parse_space(space)
+        coords = coords_for(artifacts, space)
         points = []
         for i in range(len(artifacts.catalog)):
-            x, y = artifacts.coords[i]
+            member = member_record(artifacts, i, space)
+            x, y = coords[i]
             points.append(
                 {
-                    "id": artifacts.catalog.ids[i],
-                    "name": artifacts.catalog.names[i],
-                    "category": artifacts.catalog.categories[i],
-                    "cluster_id": int(artifacts.cluster_ids[i]),
+                    "id": member["id"],
+                    "name": member["name"],
+                    "category": member["category"],
+                    "cluster_id": member["cluster_id"],
+                    "criteria_cluster_id": member["criteria_cluster_id"],
+                    "symptom_cluster_id": member["symptom_cluster_id"],
+                    "drug_classes": member["drug_classes"],
                     "x": float(x),
                     "y": float(y),
                 }
             )
-        return points
+        return {"space": space, "points": points}
 
     @app.post("/search")
     def search(body: SearchRequest):
         artifacts = get_state()
-        hits = artifacts.index.search_text(
+        space = _parse_space(body.space)
+        index = artifacts.index_for(space)
+        hits = index.search_text(
             body.query,
             embed_fn=lambda texts: embed_texts(texts, model_name=artifacts.model_name),
             k=body.k,
         )
         for hit in hits:
-            index = artifacts.catalog.ids.index(hit["id"])
-            hit["cluster_id"] = int(artifacts.cluster_ids[index])
-        return {"query": body.query, "hits": hits}
+            row = artifacts.catalog.ids.index(hit["id"])
+            member = member_record(artifacts, row, space)
+            hit["cluster_id"] = member["cluster_id"]
+            hit["drug_classes"] = member["drug_classes"]
+            hit["medications"] = member["medications"]
+            hit["note"] = member["note"]
+        return {"query": body.query, "space": space, "hits": hits}
 
     return app
 

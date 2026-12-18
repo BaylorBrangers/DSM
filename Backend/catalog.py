@@ -8,6 +8,7 @@ import pandas as pd
 ID_COLUMNS = ("disorder_id", "id")
 NAME_COLUMNS = ("disorder_name", "name", "label")
 TEXT_COLUMNS = ("criteria_text", "criteria", "text")
+SYMPTOM_COLUMNS = ("symptoms", "symptom_text")
 CATEGORY_COLUMNS = ("category", "class")
 
 
@@ -24,9 +25,15 @@ class Catalog:
     names: list[str]
     categories: list[str]
     texts: list[str]
+    symptoms: tuple[str, ...] = ()
 
     def __len__(self) -> int:
         return len(self.ids)
+
+    def symptom_text(self, index: int) -> str:
+        if index < len(self.symptoms) and self.symptoms[index].strip():
+            return self.symptoms[index]
+        return self.texts[index]
 
     def get(self, disorder_id: str) -> dict[str, str] | None:
         try:
@@ -38,6 +45,7 @@ class Catalog:
             "name": self.names[i],
             "category": self.categories[i],
             "criteria": self.texts[i],
+            "symptoms": self.symptom_text(i),
         }
 
 
@@ -76,4 +84,13 @@ def load_catalog(
     else:
         categories = [""] * len(names)
 
-    return Catalog(ids=ids, names=names, categories=categories, texts=texts)
+    symptom_col = _first_present(df, SYMPTOM_COLUMNS)
+    if symptom_col:
+        symptoms = tuple(
+            "" if str(value).strip().lower() == "nan" else str(value).strip()
+            for value in df[symptom_col].tolist()
+        )
+    else:
+        symptoms = ()
+
+    return Catalog(ids=ids, names=names, categories=categories, texts=texts, symptoms=symptoms)
