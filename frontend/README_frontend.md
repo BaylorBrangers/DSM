@@ -1,7 +1,9 @@
-# Disease Search Frontend
+# Disorder search UI
 
-This directory contains a simple React-based user interface for searching diseases. The UI allows you to enter a disease name and returns the symptoms, diagnosis, and treatment for that disease based on a small built-in dataset.
+Open `index.html` in a browser after the API is running:
 
-## Running
+```bash
+uvicorn Backend.main:app --reload --host 127.0.0.1 --port 8000
+```
 
-Open `index.html` in a modern web browser. The page uses CDN links for React and Babel, so no additional build steps are required.
+The page POSTs to `http://127.0.0.1:8000/search`. Override the base URL with `window.DSM_API` if needed.
