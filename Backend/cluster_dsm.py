@@ -1,59 +1,77 @@
+from __future__ import annotations
+
 import argparse
-import pandas as pd
-from sentence_transformers import SentenceTransformer
-import umap
+import sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import matplotlib.pyplot as plt
 
-
-def load_texts(csv_path: str, text_column: str = "criteria_text"):
-    """Load the DSM criteria from a CSV file."""
-    df = pd.read_csv(csv_path)
-    if text_column not in df.columns:
-        raise ValueError(f"Column '{text_column}' not found in {csv_path}")
-    return df
+from Backend.config import DEFAULT_CSV, DEFAULT_MODEL
+from Backend.lenses import coords_for, cluster_ids_for
+from Backend.pipeline import build_artifacts
 
 
-def embed_texts(texts, model_name="mental-roberta-base"):
-    """Embed texts using a SentenceTransformer model."""
-    model = SentenceTransformer(model_name)
-    return model.encode(texts, show_progress_bar=True)
-
-
-def run_umap(embeddings, neighbors=10, min_dist=0.05):
-    """Reduce embeddings to 2D using UMAP."""
-    reducer = umap.UMAP(n_neighbors=neighbors, min_dist=min_dist, metric="cosine")
-    return reducer.fit_transform(embeddings)
-
-
-def plot_embeddings(coords, labels, out_path=None):
-    """Plot the 2D coordinates with disorder labels."""
+def plot_embeddings(coords, labels, cluster_ids, out_path=None):
     plt.figure(figsize=(10, 8))
-    plt.scatter(coords[:, 0], coords[:, 1], s=20)
+    scatter = plt.scatter(coords[:, 0], coords[:, 1], c=cluster_ids, cmap="tab10", s=36)
     for i, label in enumerate(labels):
         plt.annotate(label, (coords[i, 0], coords[i, 1]), fontsize=8)
-    plt.title("UMAP projection of DSM diagnostic descriptions")
+    plt.title("UMAP projection of diagnostic descriptions")
+    plt.xlabel("UMAP-1")
+    plt.ylabel("UMAP-2")
+    plt.colorbar(scatter, label="cluster")
     if out_path:
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
         plt.savefig(out_path, bbox_inches="tight")
+        plt.close()
     else:
         plt.show()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Embed DSM text and plot UMAP clusters")
-    parser.add_argument("csv", help="Path to CSV with DSM criteria")
-    parser.add_argument("--text-column", default="criteria_text", help="Column containing criteria text")
-    parser.add_argument("--label-column", default="disorder_name", help="Column for disorder labels")
-    parser.add_argument("--model", default="mental-roberta-base", help="SentenceTransformer model")
+    parser = argparse.ArgumentParser(
+        description="Embed diagnostic text with PubMedBERT, cluster, and plot UMAP"
+    )
+    parser.add_argument("csv", nargs="?", default=str(DEFAULT_CSV), help="Path to criteria CSV")
+    parser.add_argument("--text-column", default=None, help="Column containing criteria text")
+    parser.add_argument("--label-column", default=None, help="Column for disorder labels")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="SentenceTransformer model")
+    parser.add_argument("--n-clusters", type=int, default=None, help="Agglomerative cluster count")
     parser.add_argument("--output", help="Path to save plot (optional)")
+    parser.add_argument("--force", action="store_true", help="Recompute embeddings even if cached")
+    parser.add_argument(
+        "--space",
+        choices=("criteria", "symptoms"),
+        default="criteria",
+        help="Which text to project: diagnostic criteria or symptoms",
+    )
     args = parser.parse_args()
 
-    df = load_texts(args.csv, args.text_column)
-    texts = df[args.text_column].tolist()
-    labels = df[args.label_column].tolist() if args.label_column in df.columns else ["" for _ in texts]
-
-    embeddings = embed_texts(texts, args.model)
-    coords = run_umap(embeddings)
-    plot_embeddings(coords, labels, args.output)
+    artifacts = build_artifacts(
+        csv_path=args.csv,
+        model_name=args.model,
+        text_column=args.text_column,
+        label_column=args.label_column,
+        n_clusters=args.n_clusters,
+        force=args.force,
+    )
+    cluster_ids = cluster_ids_for(artifacts, args.space)
+    score = artifacts.symptom_silhouette if args.space == "symptoms" else artifacts.silhouette
+    print(
+        f"Embedded {len(artifacts.catalog)} disorders with {artifacts.model_name}; "
+        f"{len(set(cluster_ids.tolist()))} {args.space} clusters"
+        + (f"; silhouette={score:.3f}" if score is not None else "")
+    )
+    plot_embeddings(
+        coords_for(artifacts, args.space),
+        artifacts.catalog.names,
+        cluster_ids,
+        args.output,
+    )
 
 
 if __name__ == "__main__":

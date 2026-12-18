@@ -1,7 +1,15 @@
-# Disease Search Frontend
+# Disorder cluster explorer
 
-This directory contains a simple React-based user interface for searching diseases. The UI allows you to enter a disease name and returns the symptoms, diagnosis, and treatment for that disease based on a small built-in dataset.
+Serve this folder and the API on the same machine:
 
-## Running
+```bash
+uvicorn Backend.main:app --host 127.0.0.1 --port 8000
+python3 -m http.server 8765 --directory frontend
+```
 
-Open `index.html` in a modern web browser. The page uses CDN links for React and Babel, so no additional build steps are required.
+Open `http://127.0.0.1:8765`. The page loads clusters from the API.
+
+- **Cluster by** symptoms or diagnostic criteria (two PubMedBERT spaces).
+- **Examine by** the embedding clusters, a drug class, or one specific medicine.
+
+Medicine names are an illustrative fixture, not prescribing information. The page shows that disclaimer from the API.
