@@ -1,34 +1,17 @@
-import numpy as np
 from fastapi.testclient import TestClient
 
-from Backend.catalog import Catalog
 from Backend.main import create_app
-from Backend.pipeline import Artifacts
+from tests.conftest import make_artifacts
 
 
-def _artifacts() -> Artifacts:
-    catalog = Catalog(
+def _artifacts():
+    return make_artifacts(
         ids=["mdd", "gad", "scz"],
         names=["Major Depressive Disorder", "Generalized Anxiety Disorder", "Schizophrenia"],
         categories=["Depressive", "Anxiety", "Psychotic"],
         texts=["low mood", "excessive worry", "delusions and hallucinations"],
-    )
-    embeddings = np.array(
-        [
-            [1.0, 0.0, 0.0],
-            [0.8, 0.2, 0.0],
-            [0.0, 0.0, 1.0],
-        ],
-        dtype=np.float32,
-    )
-    coords = np.array([[0.0, 0.0], [0.1, 0.2], [2.0, 2.0]], dtype=np.float32)
-    return Artifacts(
-        catalog=catalog,
-        embeddings=embeddings,
-        coords=coords,
-        cluster_ids=np.array([0, 0, 1], dtype=int),
-        model_name="test-model",
-        silhouette=0.5,
+        criteria_labels=[0, 0, 1],
+        symptom_labels=[0, 0, 1],
     )
 
 
@@ -37,6 +20,8 @@ def test_health_and_list():
     health = client.get("/health").json()
     assert health["ok"] is True
     assert health["n_disorders"] == 3
+    assert "hierarchical" in health["methods"]
+    assert "optics" in health["methods"]
     names = [d["name"] for d in client.get("/disorders").json()]
     assert "Schizophrenia" in names
 
@@ -46,8 +31,16 @@ def test_get_disorder_and_projection():
     detail = client.get("/disorders/mdd").json()
     assert detail["id"] == "mdd"
     assert "similar" in detail
-    points = client.get("/projection").json()["points"]
+    points = client.get("/projection?method=optics").json()["points"]
     assert {p["id"] for p in points} == {"mdd", "gad", "scz"}
+    assert client.get("/projection?method=optics").json()["method"] == "optics"
+
+
+def test_clusters_accept_method():
+    client = TestClient(create_app(_artifacts()))
+    view = client.get("/clusters?space=criteria&by=cluster&method=hierarchical").json()
+    assert view["method"] == "hierarchical"
+    assert view["n_groups"] >= 1
 
 
 def test_missing_disorder():

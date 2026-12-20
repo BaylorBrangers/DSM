@@ -7,4 +7,5 @@ htmlcov/
 venv/
 Backend/artifacts/
 *.png
+!Backend/data/**
 .DS_Store

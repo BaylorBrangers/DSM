@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
+from Backend.cluster import DEFAULT_METHOD, METHODS, NOISE_LABEL
 from Backend.pipeline import Artifacts
 from Backend.treatments import treatment_for
 
@@ -10,10 +11,15 @@ GROUPINGS = ("cluster", "drug_class", "medication")
 NO_MEDICATION = "No established medication in this set"
 
 
-def cluster_ids_for(artifacts: Artifacts, space: str):
-    if space == "symptoms" and artifacts.symptom_cluster_ids is not None:
-        return artifacts.symptom_cluster_ids
-    return artifacts.cluster_ids
+def parse_method(method: str | None) -> str:
+    value = method or DEFAULT_METHOD
+    if value not in METHODS:
+        raise ValueError(f"method must be one of {METHODS}")
+    return value
+
+
+def cluster_ids_for(artifacts: Artifacts, space: str, method: str | None = None):
+    return artifacts.result_for(space, parse_method(method)).labels
 
 
 def coords_for(artifacts: Artifacts, space: str):
@@ -28,29 +34,31 @@ def embeddings_for(artifacts: Artifacts, space: str):
     return artifacts.embeddings
 
 
-def silhouette_for(artifacts: Artifacts, space: str) -> float | None:
-    if space == "symptoms":
-        if artifacts.symptom_silhouette is not None:
-            return artifacts.symptom_silhouette
-    return artifacts.silhouette
+def silhouette_for(artifacts: Artifacts, space: str, method: str | None = None) -> float | None:
+    return artifacts.result_for(space, parse_method(method)).silhouette
 
 
-def member_record(artifacts: Artifacts, index: int, space: str) -> dict:
+def member_record(
+    artifacts: Artifacts,
+    index: int,
+    space: str,
+    method: str | None = None,
+) -> dict:
+    method = parse_method(method)
     catalog = artifacts.catalog
     treatment = treatment_for(artifacts.treatments, catalog.ids[index])
-    criteria_cluster = int(artifacts.cluster_ids[index])
-    if artifacts.symptom_cluster_ids is not None:
-        symptom_cluster = int(artifacts.symptom_cluster_ids[index])
-    else:
-        symptom_cluster = criteria_cluster
+    criteria_cluster = int(artifacts.result_for("criteria", method).labels[index])
+    symptom_cluster = int(artifacts.result_for("symptoms", method).labels[index])
     active = symptom_cluster if space == "symptoms" else criteria_cluster
     return {
         "id": catalog.ids[index],
         "name": catalog.names[index],
         "category": catalog.categories[index],
+        "method": method,
         "cluster_id": active,
         "criteria_cluster_id": criteria_cluster,
         "symptom_cluster_id": symptom_cluster,
+        "is_noise": active == NOISE_LABEL,
         "symptoms": catalog.symptom_text(index),
         "criteria": catalog.texts[index],
         "drug_classes": treatment["drug_classes"],
@@ -89,20 +97,33 @@ def _group(group_id: str, label: str, kind: str, members: list[dict]) -> dict:
     }
 
 
-def build_view(artifacts: Artifacts, space: str = "criteria", by: str = "cluster") -> dict:
+def _cluster_label(cluster_id: int) -> str:
+    if cluster_id == NOISE_LABEL:
+        return "Noise / unassigned"
+    return f"Cluster {cluster_id}"
+
+
+def build_view(
+    artifacts: Artifacts,
+    space: str = "criteria",
+    by: str = "cluster",
+    method: str | None = None,
+) -> dict:
     if space not in SPACES:
         raise ValueError(f"space must be one of {SPACES}")
     if by not in GROUPINGS:
         raise ValueError(f"by must be one of {GROUPINGS}")
+    method = parse_method(method)
 
-    members = [member_record(artifacts, i, space) for i in range(len(artifacts.catalog))]
+    members = [member_record(artifacts, i, space, method) for i in range(len(artifacts.catalog))]
     if by == "cluster":
         buckets: dict[int, list[dict]] = defaultdict(list)
         for member in members:
             buckets[member["cluster_id"]].append(member)
+        ordered = sorted(buckets, key=lambda value: (value == NOISE_LABEL, value))
         groups = [
-            _group(str(cluster_id), f"Cluster {cluster_id}", "cluster", buckets[cluster_id])
-            for cluster_id in sorted(buckets)
+            _group(str(cluster_id), _cluster_label(cluster_id), "cluster", buckets[cluster_id])
+            for cluster_id in ordered
         ]
     elif by == "drug_class":
         buckets_by_name: dict[str, list[dict]] = defaultdict(list)
@@ -136,14 +157,25 @@ def build_view(artifacts: Artifacts, space: str = "criteria", by: str = "cluster
         if uncovered:
             groups.append(_group(NO_MEDICATION, NO_MEDICATION, "medication", uncovered))
 
+    result = artifacts.result_for(space, method)
     disclaimer = ""
     if artifacts.treatments:
         disclaimer = str(artifacts.treatments.get("disclaimer") or "")
     return {
         "space": space,
         "by": by,
+        "method": method,
         "disclaimer": disclaimer,
-        "silhouette": silhouette_for(artifacts, space),
+        "silhouette": result.silhouette,
+        "n_clusters": result.n_clusters,
+        "n_noise": result.n_noise,
         "n_groups": len(groups),
+        "plots": {
+            key: path
+            for key, path in artifacts.plot_paths.items()
+            if key.startswith(f"{space}:{method}:")
+            or (method == "hierarchical" and key == f"{space}:hierarchical:dendrogram")
+            or (method == "optics" and key == f"{space}:optics:reachability")
+        },
         "groups": groups,
     }

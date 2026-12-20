@@ -36,7 +36,8 @@ def test_cluster_separates_two_blobs():
     mood[:, 0] += 1
     psychotic = rng.normal(0, 0.05, size=(6, 8))
     psychotic[:, 1] += 1
-    labels = cluster_embeddings(np.vstack([mood, psychotic]), n_clusters=2)
+    result = cluster_embeddings(np.vstack([mood, psychotic]), n_clusters=2)
+    labels = result.labels
     assert set(labels[:6]) != set(labels[6:]) or len(set(labels[:6])) == 1
     assert len(set(labels[:6])) == 1
     assert len(set(labels[6:])) == 1
