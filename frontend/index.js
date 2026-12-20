@@ -11,6 +11,11 @@ const GROUPINGS = [
   { id: "medication", label: "Specific drug" },
 ];
 
+const METHODS = [
+  { id: "hierarchical", label: "Hierarchical" },
+  { id: "optics", label: "OPTICS" },
+];
+
 const CLUSTER_COLORS = [
   "#3b6ea5",
   "#b15c38",
@@ -23,9 +28,10 @@ const CLUSTER_COLORS = [
 ];
 
 function colorFor(clusterId) {
+  if (String(clusterId) === "-1") return "#888";
   const index = Number(clusterId);
   if (Number.isNaN(index)) return "#666";
-  return CLUSTER_COLORS[index % CLUSTER_COLORS.length];
+  return CLUSTER_COLORS[((index % CLUSTER_COLORS.length) + CLUSTER_COLORS.length) % CLUSTER_COLORS.length];
 }
 
 function Scatter({ points }) {
@@ -97,6 +103,7 @@ function MedicineLine({ items, emptyLabel }) {
 function App() {
   const [space, setSpace] = React.useState("symptoms");
   const [by, setBy] = React.useState("cluster");
+  const [method, setMethod] = React.useState("hierarchical");
   const [view, setView] = React.useState(null);
   const [points, setPoints] = React.useState([]);
   const [error, setError] = React.useState(null);
@@ -110,8 +117,8 @@ function App() {
     setLoading(true);
     setError(null);
     Promise.all([
-      fetch(`${API_BASE}/clusters?space=${space}&by=${by}`),
-      fetch(`${API_BASE}/projection?space=${space}`),
+      fetch(`${API_BASE}/clusters?space=${space}&by=${by}&method=${method}`),
+      fetch(`${API_BASE}/projection?space=${space}&method=${method}`),
     ])
       .then(async ([viewResponse, projectionResponse]) => {
         if (!viewResponse.ok || !projectionResponse.ok) {
@@ -136,7 +143,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [space, by]);
+  }, [space, by, method]);
 
   const handleSearch = async () => {
     const text = query.trim();
@@ -150,7 +157,7 @@ function App() {
       const response = await fetch(`${API_BASE}/search`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: text, k: 5, space }),
+        body: JSON.stringify({ query: text, k: 5, space, method }),
       });
       if (!response.ok) throw new Error("search failed");
       const data = await response.json();
@@ -162,14 +169,20 @@ function App() {
   };
 
   const spaceLabel = space === "symptoms" ? "symptom text" : "diagnostic criteria";
+  const methodPlot =
+    method === "hierarchical"
+      ? `${API_BASE}/plots/${space}/hierarchical/dendrogram`
+      : `${API_BASE}/plots/${space}/optics/reachability`;
+  const scatterPlot = `${API_BASE}/plots/${space}/${method}/scatter`;
 
   return (
     <div style={{ padding: "20px", fontFamily: "Arial, sans-serif", maxWidth: "980px" }}>
       <h1>Disorder clusters</h1>
       <p style={{ color: "#333", maxWidth: "720px" }}>
-        Disorders are placed by PubMedBERT embeddings of {spaceLabel}. Each cluster lists the
-        medicines attached to those disorders. Switch the examination to drug class or a specific drug
-        to see which disorders share a treatment.
+        Disorders are placed by PubMedBERT embeddings of {spaceLabel}, then grouped with {method}.
+        Hierarchical uses average-linkage cosine distance (with a dendrogram). OPTICS finds
+        density-based clusters and can leave some points unassigned. Switch examination to drug
+        class or a specific drug to see which disorders share a treatment.
       </p>
       {view && view.disclaimer && (
         <p style={{ background: "#f6f1e7", border: "1px solid #e0d3b8", padding: "10px 12px" }}>
@@ -181,6 +194,14 @@ function App() {
         <div style={{ fontSize: "13px", color: "#555", marginBottom: "4px" }}>Cluster by</div>
         {SPACES.map((item) => (
           <Pill key={item.id} active={space === item.id} onClick={() => setSpace(item.id)}>
+            {item.label}
+          </Pill>
+        ))}
+      </div>
+      <div>
+        <div style={{ fontSize: "13px", color: "#555", marginBottom: "4px" }}>Algorithm</div>
+        {METHODS.map((item) => (
+          <Pill key={item.id} active={method === item.id} onClick={() => setMethod(item.id)}>
             {item.label}
           </Pill>
         ))}
@@ -199,6 +220,14 @@ function App() {
 
       {view && by === "cluster" && (
         <div style={{ marginTop: "12px" }}>
+          <img
+            src={scatterPlot}
+            alt={`Seaborn UMAP scatter for ${space} ${method}`}
+            style={{ width: "100%", maxWidth: "720px", border: "1px solid #ddd", background: "#fff" }}
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
           <Scatter points={points} />
           <div style={{ marginTop: "8px" }}>
             {(view.groups || []).map((group) => (
@@ -209,9 +238,18 @@ function App() {
             ))}
           </div>
           <p style={{ color: "#555", fontSize: "13px" }}>
-            UMAP of {spaceLabel}. Color is the cluster. Disorder names are in the lists below; hover a dot for its name.
+            UMAP of {spaceLabel} via {method}.
             {view.silhouette != null ? ` Silhouette ${view.silhouette.toFixed(3)}.` : ""}
+            {view.n_noise ? ` Noise points: ${view.n_noise}.` : ""}
           </p>
+          <img
+            src={methodPlot}
+            alt={method === "hierarchical" ? "Hierarchical dendrogram" : "OPTICS reachability plot"}
+            style={{ width: "100%", maxWidth: "900px", marginTop: "12px", border: "1px solid #ddd", background: "#fff" }}
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
         </div>
       )}
 
